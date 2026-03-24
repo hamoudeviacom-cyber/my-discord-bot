@@ -1,97 +1,70 @@
-const { Client, GatewayIntentBits, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, PermissionFlagsBits } = require('discord.js');
+const { Client, GatewayIntentBits, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, REST, Routes, SlashCommandBuilder } = require('discord.js');
 
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent,
-    GatewayIntentBits.GuildMembers
+    GatewayIntentBits.MessageContent
   ]
 });
 
-// --- إعدادات البوت ---
-const prefix = "!";
-const lineImage = "رابط_صورة_الخط_هنا"; // ضع رابط صورة الخط التلقائي هنا
-const staffRole = "آيدي_رتبة_الإدارة"; // آيدي رتبة الإدارة
-const suggestChannel = "آيدي_روم_الاقتراحات"; // آيدي روم الاقتراحات
+// --- 1. تعريف أوامر السلاش ---
+const commands = [
+  new SlashCommandBuilder()
+    .setName('help')
+    .setDescription('عرض قائمة أوامر البوت المساعدة'),
+].map(command => command.toJSON());
 
-client.on('ready', () => {
-  console.log(`Logged in as ${client.user.tag}!`);
+const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
+
+client.on('ready', async () => {
+  try {
+    console.log('جاري تسجيل أوامر السلاش...');
+    await rest.put(
+      Routes.applicationCommands(client.user.id),
+      { body: commands },
+    );
+    console.log('تم تسجيل الأوامر بنجاح!');
+  } catch (error) {
+    console.error(error);
+  }
 });
 
-client.on('messageCreate', async (message) => {
-  if (message.author.bot) return;
+// --- 2. الرد على أمر السلاش ---
+client.on('interactionCreate', async interaction => {
+  if (!interaction.isChatInputCommand()) return;
 
-  // --- نظام الخط التلقائي ---
-  // يمكنك تحديد رومات معينة هنا
-  if (message.channel.id === "آيدي_روم_المنشورات") {
-     message.channel.send({ files: [lineImage] });
-  }
-
-  // --- أمر الضريبة (Tax) ---
-  if (message.content.startsWith(prefix + "tax")) {
-    const args = message.content.split(" ");
-    let amount = args[1];
-    if (!amount) return message.reply("❌ | الرجاء كتابة المبلغ، مثال: `!tax 10000` ");
-    
-    // إزالة الحروف إذا كتب 10k
-    amount = amount.replace(/k/gi, "000").replace(/m/gi, "000000");
-    const tax = Math.floor(amount * (20 / 19) + 1); // حساب ضريبة برو بوت
-    const wasat = Math.floor(amount * (20 / 19) * (20 / 19) + 1); // ضريبة الوسيط
-    
-    const taxEmbed = new EmbedBuilder()
+  if (interaction.commandName === 'help') {
+    const embed = new EmbedBuilder()
       .setColor("#2b2d31")
-      .setTitle("💰 | حساب الضريبة")
+      .setTitle("قائمة أوامر البوت")
+      .setDescription("اختر القسم الذي تريد استكشافه من الأزرار أدناه:")
       .addFields(
-        { name: "المبلغ الأصلي:", value: `**${amount}**`, inline: true },
-        { name: "المبلغ مع الضريبة:", value: `**${tax}**`, inline: true },
-        { name: "ضريبة الوسيط:", value: `**${wasat}**`, inline: false }
+        { name: '🎶 Music', value: 'أوامر الأغاني والصوت', inline: true },
+        { name: '💰 Premium', value: 'ميزات الاشتراك المدفوع', inline: true },
+        { name: '⚙️ Utility', value: 'الأوامر العامة والخدمية', inline: true },
+        { name: '📕 Admin', value: 'أوامر الإدارة والتحكم', inline: true }
       );
-    message.reply({ embeds: [taxEmbed] });
-  }
 
-  // --- أمر المساعدة (Help الأزرار) ---
-  if (message.content === prefix + "help") {
-    const helpEmbed = new EmbedBuilder()
-      .setColor("#2b2d31")
-      .setAuthor({ name: "قائمة أوامر البوت المساعدة", iconURL: client.user.displayAvatarURL() })
-      .setDescription("يرجى اختيار القسم المراد من الأزرار أدناه")
-      .setImage(lineImage);
-
-    const row1 = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('admin_btn').setLabel('سيستم').setStyle(ButtonStyle.Secondary).setEmoji('⚙️'),
-      new ButtonBuilder().setCustomId('tax_btn').setLabel('ضريبة').setStyle(ButtonStyle.Secondary).setEmoji('💰'),
-      new ButtonBuilder().setCustomId('auto_btn').setLabel('خط تلقائي').setStyle(ButtonStyle.Secondary).setEmoji('🤖'),
-      new ButtonBuilder().setCustomId('suggest_btn').setLabel('اقتراحات').setStyle(ButtonStyle.Secondary).setEmoji('💡')
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('music_btn').setLabel('Music').setStyle(ButtonStyle.Secondary).setEmoji('🎶'),
+      new ButtonBuilder().setCustomId('premium_btn').setLabel('Premium').setStyle(ButtonStyle.Secondary).setEmoji('💰'),
+      new ButtonBuilder().setCustomId('utility_btn').setLabel('Utility').setStyle(ButtonStyle.Secondary).setEmoji('⚙️'),
+      new ButtonBuilder().setCustomId('admin_btn').setLabel('Admin').setStyle(ButtonStyle.Secondary).setEmoji('📕')
     );
 
-    const row2 = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('ticket_btn').setLabel('تكت').setStyle(ButtonStyle.Secondary).setEmoji('🎫'),
-      new ButtonBuilder().setCustomId('protect_btn').setLabel('حماية').setStyle(ButtonStyle.Secondary).setEmoji('🛡️'),
-      new ButtonBuilder().setCustomId('log_btn').setLabel('لوج').setStyle(ButtonStyle.Secondary).setEmoji('📜')
-    );
-
-    message.reply({ embeds: [helpEmbed], components: [row1, row2] });
+    await interaction.reply({ embeds: [embed], components: [row] });
   }
 });
 
-// --- تفاعل الأزرار ---
-client.on('interactionCreate', async (interaction) => {
-  if (!interaction.isButton()) return;
-
-  if (interaction.customId === 'admin_btn') {
-    await interaction.reply({ content: "🛠️ **أوامر الإدارة:**\n`!ban`, `!kick`, `!mute`, `!unmute`, `!clear`, `!lock`, `!unlock`", ephemeral: true });
-  }
-
-  if (interaction.customId === 'tax_btn') {
-    await interaction.reply({ content: "💰 **طريقة حساب الضريبة:**\nاكتب `!tax [المبلغ]` وسيقوم البوت بحساب ضريبة برو بوت فوراً.", ephemeral: true });
-  }
-
-  if (interaction.customId === 'suggest_btn') {
-    await interaction.reply({ content: "💡 **طريقة الاقتراح:**\nاكتب `!suggest [اقتراحك]` وسيتم إرساله لروم الاقتراحات للمراجعة.", ephemeral: true });
-  }
-
-  // أضف باقي الأزرار بنفس الطريقة هنا...
+// الرد على الأزرار (Buttons)
+client.on('interactionCreate', async interaction => {
+    if (!interaction.isButton()) return;
+    
+    // يمكنك إضافة الردود لكل زر هنا
+    if (interaction.customId === 'admin_btn') {
+        await interaction.reply({ content: "🛠️ أوامر الإدارة: `/ban`, `/kick`, `/clear`", ephemeral: true });
+    }
 });
 
 client.login(process.env.TOKEN);
